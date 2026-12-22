@@ -218,7 +218,7 @@ Prometheus 里虽然有 `ntps_client_*{ip}`，但查"某台机器上周三下午
 
 - 一行一条，字段短名（`t/st/of/os/fq/rm/pl/nq/tq/dr/rs`），288 点/天 ≈ 30 KB；
   查"某台某天"只读一个 30 KB 文件，500 台 × 30 天也不会变慢。
-- 分片序号用 `~N` 而不是 `.N`：`10.11.10.4` 与 `10.11.10.46` 用点号会互相误匹配。
+- 分片序号用 `~N` 而不是 `.N`：`192.0.2.4` 与 `192.0.2.46` 用点号会互相误匹配。
 - 默认 `interval_s=300`（5 分钟一点）。500 台全量 15 秒写 ≈ 288 万行/天，必须降采样。
 - 默认保留 30 天，每天凌晨顺带删过期日期目录；磁盘量级 ≈ 500 台 × 288 × 30 × 120B ≈ 500 MB。
 - 偏差来源 `os`：`r` = 客户端 agent 自报（精确），`s` = 旁路抓包估计（误差≈单程时延）。
@@ -246,17 +246,37 @@ curl -s -u admin:密码 'http://127.0.0.1:8080/api/v1/history'      # 文件数/
 
 ## 6. 界面预览
 
-概览页：同步状态、偏差、频率、客户端在线情况 + 24 小时趋势。
+所有截图来自内置模拟数据（`demo: true`，500 台虚拟设备），不含任何真实环境信息。
 
-| 截图 | 内容 |
-| --- | --- |
-| `docs/screenshots/01-overview.png` | 概览：6 个 KPI + 24h 偏差/频率/在线趋势 |
-| `docs/screenshots/02-upstream.png` | 上游时间源：tracking + 各源 reach/offset |
-| `docs/screenshots/05-clients-sniff.png` | 客户端列表：含"旁路估计"列 |
-| `docs/screenshots/06-client-history.png` | 客户端详情 → **同步历史**（按天切换、保存位置、逐次记录） |
-| `docs/screenshots/07-client-history-tail.png` | 同步历史尾部：共 N 条 / 再显示 / JSON 下载 / 偏差曲线 |
+**概览：同步状态、偏差、频率、客户端在线 + 24 小时趋势**
 
-（截图见交付说明；本地也能直接预览：`./dist/ntpsd-windows-amd64.exe -config deploy/config.demo.json`，然后访问 http://127.0.0.1:8080/ —— 内置模拟数据，不需要装 chrony）
+![概览](docs/screenshots/01-overview.png)
+
+**上游时间源：chrony tracking 全字段 + 各源的 reach / offset / 不确定度**
+
+![上游](docs/screenshots/02-upstream.png)
+
+**客户端列表：台账 + 旁路估计双通道，支持搜索/筛选/排序/分页**
+
+![客户端](docs/screenshots/03-clients.png)
+
+**客户端详情 → 同步历史：每客户端每次同步一条记录，按天切换、可下载 JSON**
+
+![同步历史](docs/screenshots/04-client-history.png)
+
+**时间戳无效的固件客户端：偏差显示"—"而不是假数值（1.3.3）**
+
+![时间戳无效](docs/screenshots/05-history-invalid-ts.png)
+
+**事件记录：同步中断、时间源切换、客户端上下线**
+
+![事件](docs/screenshots/06-events.png)
+
+**配置与接口：运行时参数只读展示 + Prometheus 抓取片段**
+
+![配置](docs/screenshots/07-settings.png)
+
+本地预览：`./dist/ntpsd-windows-amd64.exe -config deploy/config.demo.json`，然后访问 http://127.0.0.1:8080/ —— 内置模拟数据，不需要装 chrony。
 
 ## 7. 边界与已知限制
 

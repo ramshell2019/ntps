@@ -20,8 +20,8 @@ func TestWriteAndQuery(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		pts := map[string]Point{
-			"10.11.10.46": {T: base.Add(time.Duration(i) * time.Minute).Unix(), St: 1, Of: ptr(0.0001 * float64(i)), Os: "s", Tq: int64(100 * (i + 1))},
-			"10.11.10.4":  {T: base.Add(time.Duration(i) * time.Minute).Unix(), St: 1, Tq: int64(10 * (i + 1))},
+			"192.0.2.46": {T: base.Add(time.Duration(i) * time.Minute).Unix(), St: 1, Of: ptr(0.0001 * float64(i)), Os: "s", Tq: int64(100 * (i + 1))},
+			"192.0.2.4":  {T: base.Add(time.Duration(i) * time.Minute).Unix(), St: 1, Tq: int64(10 * (i + 1))},
 		}
 		if err := w.Write(base.Add(time.Duration(i)*time.Minute), pts); err != nil {
 			t.Fatalf("写入失败: %v", err)
@@ -29,11 +29,11 @@ func TestWriteAndQuery(t *testing.T) {
 	}
 
 	// 节流：同一时刻重复写不应增加行
-	if err := w.Write(base.Add(2*time.Minute+10*time.Second), map[string]Point{"10.11.10.46": {T: base.Unix(), St: 1}}); err != nil {
+	if err := w.Write(base.Add(2*time.Minute+10*time.Second), map[string]Point{"192.0.2.46": {T: base.Unix(), St: 1}}); err != nil {
 		t.Fatalf("写入失败: %v", err)
 	}
 
-	got, err := w.Query("10.11.10.46", base.Add(-time.Minute).Unix(), base.Add(10*time.Minute).Unix(), 0)
+	got, err := w.Query("192.0.2.46", base.Add(-time.Minute).Unix(), base.Add(10*time.Minute).Unix(), 0)
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}
@@ -51,17 +51,17 @@ func TestWriteAndQuery(t *testing.T) {
 		t.Fatalf("首个点没有基线，Nq 应为 0，实际 %d", got[0].Nq)
 	}
 
-	// 同前缀 IP 不能串数据（10.11.10.4 vs 10.11.10.46）
-	other, err := w.Query("10.11.10.4", base.Add(-time.Minute).Unix(), base.Add(10*time.Minute).Unix(), 0)
+	// 同前缀 IP 不能串数据（192.0.2.4 vs 192.0.2.46）
+	other, err := w.Query("192.0.2.4", base.Add(-time.Minute).Unix(), base.Add(10*time.Minute).Unix(), 0)
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}
 	if len(other) != 3 {
-		t.Fatalf("10.11.10.4 期望 3 条，实际 %d 条", len(other))
+		t.Fatalf("192.0.2.4 期望 3 条，实际 %d 条", len(other))
 	}
 	for i, p := range other {
 		if i > 0 && p.Nq != 10 {
-			t.Fatalf("10.11.10.4 混入了别的客户端数据：Nq=%d", p.Nq)
+			t.Fatalf("192.0.2.4 混入了别的客户端数据：Nq=%d", p.Nq)
 		}
 	}
 }
@@ -75,13 +75,13 @@ func TestShardSplit(t *testing.T) {
 
 	for i := 0; i < 120; i++ {
 		now := base.Add(time.Duration(i) * time.Minute)
-		pts := map[string]Point{"10.11.10.46": {T: now.Unix(), St: 1, Of: ptr(0.001), Os: "s", Tq: int64(i)}}
+		pts := map[string]Point{"192.0.2.46": {T: now.Unix(), St: 1, Of: ptr(0.001), Os: "s", Tq: int64(i)}}
 		if err := w.Write(now, pts); err != nil {
 			t.Fatalf("写入失败: %v", err)
 		}
 	}
 
-	files, _ := filepath.Glob(filepath.Join(dir, base.Format("2006-01-02"), "10.11.10.46*.jsonl"))
+	files, _ := filepath.Glob(filepath.Join(dir, base.Format("2006-01-02"), "192.0.2.46*.jsonl"))
 	if len(files) < 2 {
 		t.Fatalf("期望切成多个分片，实际 %d 个文件", len(files))
 	}
@@ -97,7 +97,7 @@ func TestShardSplit(t *testing.T) {
 		}
 	}
 	// 跨分片查询仍要拿全
-	got, err := w.Query("10.11.10.46", base.Add(-time.Minute).Unix(), base.Add(3*time.Hour).Unix(), 0)
+	got, err := w.Query("192.0.2.46", base.Add(-time.Minute).Unix(), base.Add(3*time.Hour).Unix(), 0)
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestCleanupOldDays(t *testing.T) {
 
 	for d := 0; d < 10; d++ {
 		day := now.AddDate(0, 0, -d)
-		if err := w.Write(day, map[string]Point{"10.11.10.46": {T: day.Unix(), St: 1}}); err != nil {
+		if err := w.Write(day, map[string]Point{"192.0.2.46": {T: day.Unix(), St: 1}}); err != nil {
 			t.Fatalf("写入失败: %v", err)
 		}
 	}
@@ -150,8 +150,8 @@ func TestStats(t *testing.T) {
 	w := New(dir, optInterval(30))
 	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.Local)
 	_ = w.Write(now, map[string]Point{
-		"10.11.10.46": {T: now.Unix(), St: 1},
-		"10.11.10.4":  {T: now.Unix(), St: 1},
+		"192.0.2.46": {T: now.Unix(), St: 1},
+		"192.0.2.4":  {T: now.Unix(), St: 1},
 	})
 	s := w.Stats()
 	if s.Files != 2 || s.Clients != 2 || s.Days != 1 || s.Bytes == 0 {
@@ -169,7 +169,7 @@ func TestSafeName(t *testing.T) {
 			t.Fatalf("应判定为非法：%q", b)
 		}
 	}
-	good := []string{"10.11.10.46", "fe80::1", "2001:db8::10"}
+	good := []string{"192.0.2.46", "fe80::1", "2001:db8::10"}
 	for _, g := range good {
 		if !safeName(g) {
 			t.Fatalf("应判定为合法：%q", g)
@@ -179,9 +179,9 @@ func TestSafeName(t *testing.T) {
 
 func TestBaseIP(t *testing.T) {
 	cases := map[string]string{
-		"10.11.10.46.jsonl":   "10.11.10.46",
-		"10.11.10.46~2.jsonl": "10.11.10.46",
-		"10.11.10.4.jsonl":    "10.11.10.4",
+		"192.0.2.46.jsonl":   "192.0.2.46",
+		"192.0.2.46~2.jsonl": "192.0.2.46",
+		"192.0.2.4.jsonl":    "192.0.2.4",
 	}
 	for in, want := range cases {
 		if got := baseIP(in); got != want {
