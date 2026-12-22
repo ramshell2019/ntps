@@ -1,0 +1,53 @@
+{
+  "listen": "10.0.0.10:8080",
+  "data_dir": "/var/lib/ntpsd",
+  "demo": false,
+  "chrony": {
+    "bin": "/usr/bin/chronyc",
+    "host": "",
+    "port": 0,
+    "timeout_ms": 5000,
+    "conf_path": "/etc/chrony.conf",
+    "collect_interval_s": 15,
+    "enable_ntpdata": true
+  },
+  "sniff": { "enabled": true, "iface": "", "keep_s": 3600 },
+  "history": {
+    "enabled": true,
+    "interval_s": 300,
+    "retention_days": 30,
+    "max_shard_bytes": 2097152
+  },
+  "prometheus": {
+    "url": "http://10.0.0.20:9090",
+    "timeout_ms": 3000
+  },
+  "local": {
+    "retention_hours": 72,
+    "snapshot_s": 30,
+    "event_keep": 2000
+  },
+  "clients": {
+    "online_window_s": 600,
+    "offline_after_s": 3600,
+    "report_enabled": true,
+    "report_token": "把安装脚本生成的令牌填在这里",
+    "report_history": 288
+  },
+  "thresholds": {
+    "offset_warn_ms": 10,
+    "offset_crit_ms": 50,
+    "freq_warn_ppm": 50,
+    "client_offset_warn_ms": 100,
+    "client_offset_crit_ms": 1000
+  },
+  "auth": {
+    "enabled": true,
+    "username": "admin",
+    "password_hash": "pbkdf2$120000$用ntpsd_-hash-password_生成$替换整段",
+    "realm": "NTPS"
+  },
+  "metrics_public": true,
+  "metrics_client_detail": true,
+  "readonly": false
+}

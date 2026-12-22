@@ -1,0 +1,13 @@
+[Unit]
+Description=Periodically report chrony status to ntpsd
+
+[Timer]
+# 首次启动 1 分钟后开始，之后每 5 分钟一次，随机抖动 30 秒避免 500 台同时打满服务端
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,21 @@
+# Prometheus 抓取配置片段：追加到 prometheus.yml 的 scrape_configs 下
+#
+# 说明：
+#   - ntpsd 的 /metrics 默认公开（metrics_public: true），便于 Prometheus 直连；
+#     如改为需要鉴权，请使用 basic_auth 段。
+#   - scrape_interval 与 ntpsd 的 chrony.collect_interval_s 保持一致（默认 15s），
+#     否则会出现重复采样或数据跳跃。
+scrape_configs:
+  - job_name: ntps
+    metrics_path: /metrics
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['10.0.0.10:8080']
+        labels:
+          instance_name: ntp-server-01
+          site: xiamen-idc
+    # 若关闭了 metrics_public，请放开下面两行
+    # basic_auth:
+    #   username: admin
+    #   password: <Web 登录密码>

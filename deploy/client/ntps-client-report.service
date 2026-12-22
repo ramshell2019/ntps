@@ -1,0 +1,12 @@
+[Unit]
+Description=Report local chrony status to ntpsd
+Documentation=file:///opt/ntps/docs
+After=chronyd.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ntps-client.env
+ExecStart=/usr/local/bin/ntps-client-report.sh
+# 上报本身很轻，超时保护即可
+TimeoutStartSec=20

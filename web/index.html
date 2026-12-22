@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NTP 服务监控台</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">NTP</div>
+    <div>
+      <h1>NTP 服务监控台</h1>
+      <p class="sub">chrony 上游同步 · 下游客户端台账 · Prometheus 指标</p>
+    </div>
+  </div>
+  <div class="topmeta">
+    <span id="syncBadge" class="badge badge-muted">等待采集</span>
+    <span id="lastCollect" class="meta">—</span>
+    <button id="refreshBtn" class="btn btn-ghost">自动刷新 15s</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">概览</button>
+  <button data-tab="upstream">上游时间源</button>
+  <button data-tab="clients">客户端</button>
+  <button data-tab="events">事件记录</button>
+  <button data-tab="settings">配置与接口</button>
+</nav>
+
+<main>
+  <!-- 概览 -->
+  <section id="tab-overview" class="tab active">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>时钟偏差趋势</h2>
+          <span class="hint">最近 24 小时 · 毫秒</span>
+        </div>
+        <div id="chartOffset" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>频率校正趋势</h2>
+          <span class="hint">最近 24 小时 · ppm（正=本机偏慢）</span>
+        </div>
+        <div id="chartFreq" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>上游时间源</h2><span class="hint" id="srcHint">—</span></div>
+        <div id="sourceMini" class="table-wrap"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>客户端在线趋势</h2><span class="hint">最近 24 小时</span></div>
+        <div id="chartClients" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>最近事件</h2><span class="hint">同步中断 / 源切换 / 客户端上下线</span></div>
+      <div id="recentEvents" class="event-list"></div>
+    </div>
+  </section>
+
+  <!-- 上游 -->
+  <section id="tab-upstream" class="tab">
+    <div class="card">
+      <div class="card-head"><h2>chrony 跟踪状态</h2><span class="hint" id="chronyVer">—</span></div>
+      <div id="trackingGrid" class="kv-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>时间源明细</h2><span class="hint">reach 为最近 8 次探测的位图，255 表示全通</span></div>
+      <div id="sourcesTable" class="table-wrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>服务端报文统计</h2><span class="hint">chronyd 累计计数</span></div>
+      <div id="serverStats" class="kv-grid"></div>
+    </div>
+  </section>
+
+  <!-- 客户端 -->
+  <section id="tab-clients" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <input id="cliSearch" class="input" type="search" placeholder="搜索 IP 或主机名">
+        <select id="cliStatus" class="input">
+          <option value="all">全部状态</option>
+          <option value="online">在线</option>
+          <option value="stale">迟滞</option>
+          <option value="offline">离线</option>
+        </select>
+        <select id="cliSort" class="input">
+          <option value="addr">按 IP 排序</option>
+          <option value="last">按最近请求</option>
+          <option value="ntp">按请求数</option>
+          <option value="offset">按自报偏差</option>
+        </select>
+        <select id="cliSize" class="input">
+          <option value="50">每页 50</option>
+          <option value="100">每页 100</option>
+          <option value="200">每页 200</option>
+        </select>
+        <span class="spacer"></span>
+        <span id="cliSummary" class="hint">—</span>
+      </div>
+      <div id="cliCapNote" class="notice" style="display:none"></div>
+      <div id="clientsTable" class="table-wrap"></div>
+      <div class="pager">
+        <button id="prevPage" class="btn btn-ghost">上一页</button>
+        <span id="pageInfo" class="hint">—</span>
+        <button id="nextPage" class="btn btn-ghost">下一页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 事件 -->
+  <section id="tab-events" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <select id="evKind" class="input">
+          <option value="">全部类型</option>
+          <option value="sync">同步状态</option>
+          <option value="source">时间源</option>
+          <option value="client">客户端</option>
+          <option value="report">客户端上报</option>
+          <option value="collector">采集器</option>
+        </select>
+        <span class="spacer"></span>
+        <span id="evSummary" class="hint">—</span>
+      </div>
+      <div id="eventList" class="event-list"></div>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="tab-settings" class="tab">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>运行参数</h2><span class="hint">修改需编辑 /etc/ntpsd/config.json 后重启</span></div>
+        <div id="cfgGrid" class="kv-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>接入说明</h2><span class="hint">Prometheus / 客户端上报</span></div>
+        <div class="doc">
+          <p><b>Prometheus 抓取</b></p>
+          <pre>scrape_configs:
+  - job_name: ntps
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['SERVER_IP:8080']</pre>
+          <p><b>客户端上报（可选，用于拿到客户端侧真实偏差）</b></p>
+          <pre>curl -s -X POST http://SERVER_IP:8080/api/v1/report \
+  -H "X-NTPS-Token: &lt;token&gt;" \
+  -H "Content-Type: application/json" \
+  -d '{"hostname":"'$(hostname)'","tracking":{"offset":0.00012,
+       "rms":0.0002,"freq":1.2,"stratum":3,"ref_name":"10.0.0.10",
+       "leap":"normal","synced":true},"sources_total":2,"sources_ok":2}'</pre>
+          <p class="hint">采集周期与阈值在服务端配置中调整；管理页只读展示，避免误操作影响授时服务。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>当前 chrony 配置（只读）</h2><span class="hint" id="confPath">/etc/chrony.conf</span></div>
+      <pre id="chronyConf" class="code">加载中…</pre>
+    </div>
+  </section>
+</main>
+
+<div id="drawer" class="drawer">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h2 id="drawerTitle">客户端详情</h2>
+      <button id="drawerClose" class="btn btn-ghost">关闭</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

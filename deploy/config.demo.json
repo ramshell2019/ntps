@@ -1,0 +1,9 @@
+{
+  "listen": "127.0.0.1:8080",
+  "data_dir": "./data",
+  "demo": true,
+  "auth": { "enabled": false },
+  "sniff": { "enabled": true },
+  "history": { "enabled": true, "interval_s": 300, "retention_days": 30 },
+  "clients": { "report_enabled": true, "report_token": "demo-token" }
+}

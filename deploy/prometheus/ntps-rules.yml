@@ -1,0 +1,156 @@
+# ntpsd 告警规则（Prometheus rules）
+# 放入 /etc/prometheus/rules/ntps.yml，并在 prometheus.yml 中：
+#   rule_files:
+#     - /etc/prometheus/rules/ntps.yml
+groups:
+  - name: ntps-upstream
+    rules:
+      - alert: NtpServerUpstreamNotSynced
+        expr: ntps_upstream_sync_state == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 失去上游同步"
+          description: "chrony 处于 Not synchronised 状态，当前 stratum={{ $value }}。此时局域网设备会逐步失准，请立即检查上游连通性与 chronyc tracking。"
+
+      - alert: NtpServerOffsetHigh
+        expr: abs(ntps_upstream_offset_seconds) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 时钟偏差超过 50ms"
+          description: "当前偏差 {{ $value | humanizeDuration }} 秒。可能是上游异常、虚拟机时间被宿主拖拽或 CPU 负载过高。"
+
+      - alert: NtpServerOffsetWarn
+        expr: abs(ntps_upstream_offset_seconds) > 0.01
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 时钟偏差超过 10ms"
+          description: "当前偏差 {{ $value }} 秒，请关注上游 RTT 与系统负载。"
+
+      - alert: NtpServerNoReachableSource
+        expr: sum(ntps_source_reachable) == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 所有上游时间源均不可达"
+          description: "检查 chrony.conf 中的 server/pool、出口防火墙 UDP 123 是否放行、DNS 是否正常。"
+
+      - alert: NtpServerFewSources
+        expr: sum(ntps_source_reachable) < 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 可用上游时间源少于 2 个"
+          description: "只剩 {{ $value }} 个可用源，失去冗余。建议补充不同运营方的时间源。"
+
+      - alert: NtpServerFrequencyHigh
+        expr: abs(ntps_upstream_frequency_ppm) > 50
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 频率校正量异常（{{ $value }} ppm）"
+          description: "长时间超过 50ppm 说明本机晶振或虚拟化时钟存在系统性问题。"
+
+      - alert: NtpServerLeapWarning
+        expr: ntps_upstream_leap_status > 1 and ntps_upstream_leap_status < 4
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 检测到闰秒调整标志"
+          description: "上游宣告了插入/删除闰秒，请确认客户端 chrony 版本支持 leap 处理。"
+
+  - name: ntps-collector
+    rules:
+      - alert: NtpServerCollectorDown
+        expr: ntps_collector_up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NTP 监控采集器 {{ $labels.instance }} 无法读取 chronyd"
+          description: "ntpsd 连续 5 分钟采集失败。检查 chronyd 是否在运行、cmdport 323 是否开启、ntpsd 是否有权限。"
+
+      - alert: NtpServerStaleMetrics
+        expr: time() - ntps_collector_last_success_timestamp_seconds > 120
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 监控指标超过 2 分钟未更新"
+          description: "ntpsd 可能在重启或阻塞，检查 journalctl -u ntpsd。"
+
+  - name: ntps-clients
+    rules:
+      - alert: NtpServerClientsOfflineRatio
+        expr: ntps_clients_total > 0 and (ntps_clients_offline / ntps_clients_total) > 0.3
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 有 {{ $value | humanizePercentage }} 的客户端离线"
+          description: "大量客户端停止请求时间，可能是网络中断、DHCP 变更或客户端侧 chrony 停止。"
+
+      - alert: NtpServerClientReportCrit
+        expr: count(ntps_client_report_state == 3) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "存在客户端自报时钟偏差超限（>1s）"
+          description: "受影响客户端数量 {{ $value }}，可用 `count by (ip)(ntps_client_report_state == 3)` 定位。"
+
+      - alert: NtpServerClientUnsynced
+        expr: count(ntps_client_report_state == 4) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "存在客户端自报未同步"
+          description: "客户端 chrony 未能与本服务端同步，检查 allow 网段、防火墙 UDP 123 与客户端配置。"
+
+  - name: ntps-sniff
+    rules:
+      - alert: NtpServerClientsInvisible
+        expr: ntps_chrony_clients_available == 0 and ntps_sniff_up == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端 {{ $labels.instance }} 看不到任何客户端数据源"
+          description: "chronyc clients 被拒（501）且旁路抓包未生效：客户端台账为空。给 ntpsd root 或 CAP_NET_RAW，或改 NTPS_RUN_MODE=root。"
+
+      - alert: NtpServerSniffDown
+        expr: ntps_sniff_up == 0 and ntps_sniff_packets_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NTP 服务端旁路抓包中断"
+          description: "之前有抓包数据、现在 ntps_sniff_up=0，通常是权限被回收或网卡被删除。"
+
+      - alert: NtpServerClientClockDrift
+        expr: abs(ntps_sniff_client_offset_seconds) > 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "客户端 {{ $labels.ip }} 时钟偏差估计超过 1 秒"
+          description: "旁路估计偏差 {{ $value }} 秒（误差约等于单程时延）。该设备可能没在同步或上游异常，登录该机执行 chronyc tracking 确认。"
+
+      - alert: NtpServerClientClockDriftMinor
+        expr: abs(ntps_sniff_client_offset_seconds) > 0.1 and abs(ntps_sniff_client_offset_seconds) <= 1
+        for: 30m
+        labels:
+          severity: info
+        annotations:
+          summary: "客户端 {{ $labels.ip }} 时钟偏差估计超过 100ms"
+          description: "偏差 {{ $value }} 秒，属于可疑但未失格，观察是否持续扩大。"

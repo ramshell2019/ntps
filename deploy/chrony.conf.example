@@ -1,0 +1,71 @@
+# =============================================================================
+# /etc/chrony.conf —— 局域网 NTP 服务端基线（Anolis OS 8.10 / chrony 4.x）
+#
+# 与 ntpsd 配套的关键项：
+#   logdir /var/log/chrony  -> 客户端请求流水落在这里（必需）
+#   不要加 noclientlog       -> 客户端访问默认就记录，写了它才会关闭
+#   ntpsd 默认以 root/chrony 运行，直接读本地 socket，不需要开放命令端口
+#   只有当 ntpsd 以普通账号（NTPS_RUN_MODE=ntps）运行时，才需要 cmdport 323
+# 注意：chrony 没有 "clientlog" 指令；写了会报 Invalid directive 起不来。
+# =============================================================================
+
+# ---------- 1. 上游时间源（公网）----------
+# 建议 3~4 路，至少来自 2 个不同运营方，避免同源故障同时失效。
+server ntp.aliyun.com   iburst
+server ntp1.aliyun.com  iburst
+server ntp.tencent.com  iburst
+pool   cn.pool.ntp.org  iburst maxsources 2
+
+# 上游不可用时不再使用，避免把坏时间当真
+# （保留默认策略即可；如需强制只能同步指定源可加 require）
+
+# ---------- 2. 允许哪些客户端同步 ----------
+# 按实际网段收紧！allow 过宽会被拿去做反射放大。
+allow 10.0.0.0/8
+allow 172.16.0.0/12
+allow 192.168.0.0/16
+
+# ---------- 3. 本机时钟 ----------
+driftfile /var/lib/chrony/drift
+# 首次启动允许大幅步进，3 次以内；日常运行靠 slew 平滑调整
+makestep 1.0 3
+# 至少 2 个源结论一致才调整时钟，避免单源给错时间
+minsources 2
+
+# ---------- 4. 断网守时（按需）----------
+# 上游全部失联时，本机仍以 stratum 5 对外服务。
+# 代价：此时对外时间只依赖本机晶振，精度会缓慢劣化。
+# 如果业务不允许"没有可信源还发时间"，请注释掉这一行。
+local stratum 5
+
+# ---------- 5. 可观测性：日志与客户端记录 ----------
+logdir /var/log/chrony
+log tracking measurements statistics
+# 客户端访问日志：chrony 默认就在记（写到 clientlog.log），
+# 只有加 noclientlog 才关闭——所以这里什么都不用写。
+# 默认内存上限 512KB ≈ 4096 个客户端；超过再加下面这行（4.x 支持）：
+#clientloglimit 1048576
+
+# ---------- 6. ntpsd 采集通道 ----------
+# 默认（root / chrony 运行）不需要这一段：ntpsd 直接读 /var/run/chrony/chronyd.sock，
+# 这是 chrony 唯一允许执行 clients / serverstats / ntpdata 等特权命令的通道。
+#
+# 仅当 ntpsd 以普通账号（NTPS_RUN_MODE=ntps）运行时才需要开放本机 TCP 323。
+# 但要注意：TCP 通道只能执行 tracking / sources 等公开命令，客户端明细一定会
+# 返回 "501 Not authorised"，因此不推荐这种部署方式。
+#bindcmdaddress 127.0.0.1
+#cmdport 323
+
+# ---------- 7. 抗滥用 ----------
+# 每客户端限速，缓解伪造源地址的放大攻击（chrony 默认已开，显式写出便于审计）
+ratelimit interval 3 burst 8 leak 2
+
+# ---------- 8. 精度增强（可选）----------
+# 网卡支持硬件时间戳时可显著降低抖动，先用 ethtool -T eth0 确认
+#hwtimestamp *
+# 提高最大调整速率，加快收敛（单位 ppm）
+#maxslewrate 1000
+# 闰秒平滑处理
+#leapsecmode slew
+# 使用 RTC 做长时间守时参考
+#rtcsync

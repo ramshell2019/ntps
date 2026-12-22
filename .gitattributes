@@ -1,0 +1,13 @@
+# 仓库里是 Linux 上跑的 shell 脚本，必须保证检出后仍是 LF，
+# 否则 /bin/bash^M 会导致 "bad interpreter: No such file or directory"。
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.go    text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+
+*.png   binary
+*.jpg   binary
+*.exe   binary
