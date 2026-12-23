@@ -251,9 +251,9 @@ function renderSysinfo(d) {
   }
   if (c.ok) {
     const ago = c.at ? Math.max(0, Math.round((serverNowMs() - new Date(c.at).getTime()) / 1000)) : null;
-    push(b, 'chrony 采集', `<span class="ok">正常</span>${ago != null ? ` · ${fmt.dur(ago)}前` : ''}`);
+    push(b, '采集', `<span class="ok">正常</span>${ago != null ? ` · ${fmt.dur(ago)}前` : ''}`);
   } else {
-    push(b, 'chrony 采集', `<span class="crit">${esc(c.err || '失败')}</span>`);
+    push(b, '采集', `<span class="crit">${esc(c.err || '失败')}</span>`);
   }
   push(b, 'ntpsd', `v${esc(d.version || '—')} · 运行 ${fmt.dur(d.uptime_s)}`);
   if (d.config && d.config.demo) push(b, '数据', '<span class="warn">DEMO 模拟</span>');

@@ -242,7 +242,7 @@ tr.clickable { cursor: pointer; }
   display: grid;
   grid-template-columns: minmax(330px, auto) 1fr 1fr;
   align-items: center;
-  gap: 0 30px;
+  gap: 0 52px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -274,27 +274,28 @@ tr.clickable { cursor: pointer; }
 .clock-lines > div { display: flex; gap: 8px; }
 .clock-lines .k { color: var(--muted); flex: 0 0 30px; }
 .clock-lines .v { font-family: var(--mono); }
-/* 三栏：时钟 | 机器信息 | 运行状态。两列内容左标签右数值，列间以同一条竖线分隔，
-   间距统一为 30px（gap 与 padding-left 相等），不再由内容长短决定。 */
+/* 三栏：时钟 | 机器信息 | 运行状态。列内标签与数值紧挨（12px），
+   列与竖线之间留 52px，靠留白分隔而不是把值拉到列尾。 */
 .sysinfo { display: contents; }
 .si-col {
   display: grid;
   align-content: center;
   gap: 7px;
   border-left: 1px solid var(--line);
-  padding-left: 30px;
+  padding-left: 52px;
   font-size: 12.5px;
   min-width: 0;
 }
 .si-col:empty { display: none; }
-.sysinfo .si { display: flex; justify-content: space-between; gap: 14px; min-width: 0; align-items: baseline; }
-.sysinfo .si .k { color: var(--muted); white-space: nowrap; }
+.sysinfo .si { display: flex; justify-content: flex-start; gap: 12px; min-width: 0; align-items: baseline; }
+.sysinfo .si .k { color: var(--muted); white-space: nowrap; flex: 0 0 62px; }
 .sysinfo .si .v {
   font-family: var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: right;
+  text-align: left;
+  flex: 0 1 auto;
 }
 .sysinfo .si .v.ok { color: var(--ok, #3fb950); }
 .sysinfo .si .v.warn { color: var(--warn, #d29922); }
