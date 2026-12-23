@@ -240,13 +240,13 @@ tr.clickable { cursor: pointer; }
 /* ---------- 概览：当前时间 + 模拟表盘 + 系统信息 ---------- */
 .clockbar {
   display: grid;
-  grid-template-columns: minmax(330px, auto) 1fr;
+  grid-template-columns: minmax(330px, auto) 1fr 1fr;
   align-items: center;
-  gap: 26px;
+  gap: 0 30px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 14px 20px;
+  padding: 14px 30px;
   margin-bottom: 14px;
 }
 .clock-left { display: flex; align-items: center; gap: 18px; }
@@ -274,23 +274,27 @@ tr.clickable { cursor: pointer; }
 .clock-lines > div { display: flex; gap: 8px; }
 .clock-lines .k { color: var(--muted); flex: 0 0 30px; }
 .clock-lines .v { font-family: var(--mono); }
-.sysinfo {
+/* 三栏：时钟 | 机器信息 | 运行状态。两列内容左标签右数值，列间以同一条竖线分隔，
+   间距统一为 30px（gap 与 padding-left 相等），不再由内容长短决定。 */
+.sysinfo { display: contents; }
+.si-col {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 22px;
-  padding-left: 24px;
+  align-content: center;
+  gap: 7px;
   border-left: 1px solid var(--line);
+  padding-left: 30px;
   font-size: 12.5px;
   min-width: 0;
 }
-.sysinfo .si { display: flex; gap: 10px; min-width: 0; align-items: baseline; }
-.sysinfo .si .k { color: var(--muted); flex: 0 0 84px; white-space: nowrap; }
+.si-col:empty { display: none; }
+.sysinfo .si { display: flex; justify-content: space-between; gap: 14px; min-width: 0; align-items: baseline; }
+.sysinfo .si .k { color: var(--muted); white-space: nowrap; }
 .sysinfo .si .v {
   font-family: var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1 1 auto;
+  text-align: right;
 }
 .sysinfo .si .v.ok { color: var(--ok, #3fb950); }
 .sysinfo .si .v.warn { color: var(--warn, #d29922); }
@@ -299,12 +303,11 @@ tr.clickable { cursor: pointer; }
 .sysinfo .warn { color: var(--warn, #d29922); }
 .sysinfo .crit { color: var(--crit, #f85149); }
 @media (max-width: 980px) {
-  .clockbar { grid-template-columns: 1fr; gap: 16px; }
-  .sysinfo { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+  .clockbar { grid-template-columns: 1fr; gap: 14px 0; }
+  .si-col { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 12px; }
 }
 @media (max-width: 720px) {
   .clock-time { font-size: 26px; }
-  .sysinfo { grid-template-columns: 1fr; }
 }
 
 /* ---------- 图表 ---------- */

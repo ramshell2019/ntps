@@ -220,42 +220,46 @@ function stopClock() {
   }
 }
 
-// 右栏：主机 / 系统 / chrony 服务与采集状态。缺字段就不渲染该项。
+// 右栏两列：机器信息 / 运行状态。缺字段就不渲染该项，整列为空时自动隐藏。
 function renderSysinfo(d) {
-  const box = document.getElementById('sysinfo');
-  if (!box) return;
+  const boxA = document.getElementById('sysinfoMachine');
+  const boxB = document.getElementById('sysinfoRuntime');
+  if (!boxA || !boxB) return;
   const s = d.system || {};
   const c = d.collect || {};
-  const items = [];
-  const push = (k, v) => {
+  const a = [];
+  const b = [];
+  const push = (arr, k, v) => {
     if (v == null || v === '') return;
-    items.push(`<div class="si"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`);
+    arr.push(`<div class="si"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`);
   };
 
-  push('主机', esc(s.hostname || '—'));
-  if (s.os) push('系统', esc(s.os) + (s.arch ? ` ${esc(s.arch)}` : ''));
-  if (s.kernel) push('内核', esc(s.kernel));
-  if (s.uptime_s) push('系统运行', fmt.dur(s.uptime_s));
-  if (s.load && s.load.length) push('负载', s.load.map((x) => x.toFixed(2)).join(' / '));
+  push(a, '主机', esc(s.hostname || '—'));
+  if (s.os) push(a, '系统', esc(s.os) + (s.arch ? ` ${esc(s.arch)}` : ''));
+  if (s.kernel) push(a, '内核', esc(s.kernel));
+  if (s.uptime_s) push(a, '系统运行', fmt.dur(s.uptime_s));
+  if (s.load && s.load.length) push(a, '负载', s.load.map((x) => x.toFixed(2)).join(' / '));
+
   if (s.mem_total_mb) {
     const used = (s.mem_total_mb - (s.mem_avail_mb || 0)) / 1024;
-    push('内存', `${used.toFixed(1)} / ${(s.mem_total_mb / 1024).toFixed(1)} GB`);
+    push(b, '内存', `${used.toFixed(1)} / ${(s.mem_total_mb / 1024).toFixed(1)} GB`);
   }
   if (s.chrony_version || s.chrony_service) {
     const st = s.chrony_service || '未知';
     const cls = st === 'active' ? 'ok' : st === '未知' ? '' : 'crit';
-    push('chronyd', `v${esc(s.chrony_version || '?')} · <span class="${cls}">${esc(st)}</span>`);
+    push(b, 'chronyd', `v${esc(s.chrony_version || '?')} · <span class="${cls}">${esc(st)}</span>`);
   }
   if (c.ok) {
     const ago = c.at ? Math.max(0, Math.round((serverNowMs() - new Date(c.at).getTime()) / 1000)) : null;
-    push('chrony 采集', `<span class="ok">正常</span>${ago != null ? ` · ${fmt.dur(ago)}前` : ''}`);
+    push(b, 'chrony 采集', `<span class="ok">正常</span>${ago != null ? ` · ${fmt.dur(ago)}前` : ''}`);
   } else {
-    push('chrony 采集', `<span class="crit">${esc(c.err || '失败')}</span>`);
+    push(b, 'chrony 采集', `<span class="crit">${esc(c.err || '失败')}</span>`);
   }
-  push('ntpsd', `v${esc(d.version || '—')} · 运行 ${fmt.dur(d.uptime_s)}`);
-  if (d.config && d.config.demo) push('数据', '<span class="warn">DEMO 模拟</span>');
+  push(b, 'ntpsd', `v${esc(d.version || '—')} · 运行 ${fmt.dur(d.uptime_s)}`);
+  if (d.config && d.config.demo) push(b, '数据', '<span class="warn">DEMO 模拟</span>');
 
-  box.innerHTML = items.join('');
+  boxA.innerHTML = a.join('');
+  boxB.innerHTML = b.join('');
 }
 
 async function renderOverview() {
