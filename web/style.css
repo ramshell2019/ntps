@@ -237,6 +237,76 @@ tr.clickable { cursor: pointer; }
 .input:focus { outline: none; border-color: #3d7dd8; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
 
+/* ---------- 概览：当前时间 + 模拟表盘 + 系统信息 ---------- */
+.clockbar {
+  display: grid;
+  grid-template-columns: minmax(330px, auto) 1fr;
+  align-items: center;
+  gap: 26px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  margin-bottom: 14px;
+}
+.clock-left { display: flex; align-items: center; gap: 18px; }
+.clock-face svg { width: 106px; height: 106px; display: block; }
+.cf-rim { fill: none; stroke: var(--line); stroke-width: 2; }
+.cf-ticks line { stroke: #3d4d6b; stroke-width: 1.6; stroke-linecap: round; }
+.cf-ticks line.major { stroke: #7d8cb0; stroke-width: 2.2; }
+.cf-hour { stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
+.cf-min { stroke: #b9c6de; stroke-width: 3.2; stroke-linecap: round; }
+.cf-sec { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+.cf-dot { fill: var(--accent); }
+.clock-main { min-width: 210px; }
+.clock-time {
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clock-time .ms { font-size: 17px; color: var(--muted); letter-spacing: 0; margin-left: 1px; }
+.clock-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.clock-lines { margin-top: 7px; display: grid; gap: 3px; font-size: 12px; }
+.clock-lines > div { display: flex; gap: 8px; }
+.clock-lines .k { color: var(--muted); flex: 0 0 30px; }
+.clock-lines .v { font-family: var(--mono); }
+.sysinfo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 22px;
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+  font-size: 12.5px;
+  min-width: 0;
+}
+.sysinfo .si { display: flex; gap: 10px; min-width: 0; align-items: baseline; }
+.sysinfo .si .k { color: var(--muted); flex: 0 0 84px; white-space: nowrap; }
+.sysinfo .si .v {
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+.sysinfo .si .v.ok { color: var(--ok, #3fb950); }
+.sysinfo .si .v.warn { color: var(--warn, #d29922); }
+.sysinfo .si .v.crit { color: var(--crit, #f85149); }
+.sysinfo .ok { color: var(--ok, #3fb950); }
+.sysinfo .warn { color: var(--warn, #d29922); }
+.sysinfo .crit { color: var(--crit, #f85149); }
+@media (max-width: 980px) {
+  .clockbar { grid-template-columns: 1fr; gap: 16px; }
+  .sysinfo { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+}
+@media (max-width: 720px) {
+  .clock-time { font-size: 26px; }
+  .sysinfo { grid-template-columns: 1fr; }
+}
+
 /* ---------- 图表 ---------- */
 .chart { min-height: 190px; }
 .chart svg { display: block; width: 100%; height: 190px; }

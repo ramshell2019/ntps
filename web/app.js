@@ -135,8 +135,140 @@ function drawChart(el, points, opt = {}) {
 
 /* ---------------- 概览 ---------------- */
 
+// 时钟条：显示的是"服务端时间"（即 NTP 服务器自己的时钟），不是浏览器时钟。
+// 每次取到 /api/v1/overview 的 now 就重新校一次偏移，抵消浏览器与本机的时间差。
+const clock = { offsetMs: 0, synced: false, timer: null, lastSec: -1 };
+const WEEK_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+function serverNowMs() {
+  return Date.now() + (clock.synced ? clock.offsetMs : 0);
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function buildClockTicks() {
+  const g = document.getElementById('cfTicks');
+  if (!g || g.childElementCount) return;
+  let html = '';
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const a = ((i * 6) * Math.PI) / 180;
+    const r1 = major ? 34 : 37;
+    const r2 = 41;
+    const x1 = 50 + r1 * Math.sin(a);
+    const y1 = 50 - r1 * Math.cos(a);
+    const x2 = 50 + r2 * Math.sin(a);
+    const y2 = 50 - r2 * Math.cos(a);
+    html += `<line class="${major ? 'major' : ''}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+  }
+  g.innerHTML = html;
+}
+
+// 毫秒位每 40ms 刷一次；日期、UTC、时区只在秒变化时重写，避免无谓的 DOM 写。
+function tickClock() {
+  const hms = document.getElementById('clockHMS');
+  if (!hms) return; // 不在概览页
+  buildClockTicks();
+
+  const now = new Date(serverNowMs());
+  const ms = now.getMilliseconds();
+  hms.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  const msEl = document.getElementById('clockMs');
+  if (msEl) msEl.textContent = '.' + String(ms).padStart(3, '0');
+
+  const sec = now.getSeconds();
+  if (sec !== clock.lastSec) {
+    clock.lastSec = sec;
+    document.getElementById('clockDate').textContent =
+      `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${WEEK_CN[now.getDay()]}`;
+    document.getElementById('clockUTC').textContent =
+      `${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 19)}`;
+
+    const offMin = -now.getTimezoneOffset();
+    const sign = offMin >= 0 ? '+' : '-';
+    const abs = Math.abs(offMin);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '本机时区';
+    document.getElementById('clockZone').textContent =
+      `${zone} UTC${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+
+    document.getElementById('clockBase').textContent = clock.synced
+      ? `服务端时钟 ${clock.offsetMs >= 0 ? '+' : ''}${clock.offsetMs.toFixed(0)} ms`
+      : '浏览器本地时钟';
+  }
+
+  const secF = now.getSeconds() + ms / 1000;
+  const min = now.getMinutes() + secF / 60;
+  const hr = (now.getHours() % 12) + min / 60;
+  document.getElementById('cfSec').setAttribute('transform', `rotate(${(secF * 6).toFixed(2)} 50 50)`);
+  document.getElementById('cfMin').setAttribute('transform', `rotate(${(min * 6).toFixed(2)} 50 50)`);
+  document.getElementById('cfHour').setAttribute('transform', `rotate(${(hr * 30).toFixed(2)} 50 50)`);
+}
+
+function startClock() {
+  if (clock.timer) return;
+  clock.lastSec = -1;
+  tickClock();
+  clock.timer = setInterval(tickClock, 40);
+}
+
+function stopClock() {
+  if (clock.timer) {
+    clearInterval(clock.timer);
+    clock.timer = null;
+  }
+}
+
+// 右栏：主机 / 系统 / chrony 服务与采集状态。缺字段就不渲染该项。
+function renderSysinfo(d) {
+  const box = document.getElementById('sysinfo');
+  if (!box) return;
+  const s = d.system || {};
+  const c = d.collect || {};
+  const items = [];
+  const push = (k, v) => {
+    if (v == null || v === '') return;
+    items.push(`<div class="si"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`);
+  };
+
+  push('主机', esc(s.hostname || '—'));
+  if (s.os) push('系统', esc(s.os) + (s.arch ? ` ${esc(s.arch)}` : ''));
+  if (s.kernel) push('内核', esc(s.kernel));
+  if (s.uptime_s) push('系统运行', fmt.dur(s.uptime_s));
+  if (s.load && s.load.length) push('负载', s.load.map((x) => x.toFixed(2)).join(' / '));
+  if (s.mem_total_mb) {
+    const used = (s.mem_total_mb - (s.mem_avail_mb || 0)) / 1024;
+    push('内存', `${used.toFixed(1)} / ${(s.mem_total_mb / 1024).toFixed(1)} GB`);
+  }
+  if (s.chrony_version || s.chrony_service) {
+    const st = s.chrony_service || '未知';
+    const cls = st === 'active' ? 'ok' : st === '未知' ? '' : 'crit';
+    push('chronyd', `v${esc(s.chrony_version || '?')} · <span class="${cls}">${esc(st)}</span>`);
+  }
+  if (c.ok) {
+    const ago = c.at ? Math.max(0, Math.round((serverNowMs() - new Date(c.at).getTime()) / 1000)) : null;
+    push('chrony 采集', `<span class="ok">正常</span>${ago != null ? ` · ${fmt.dur(ago)}前` : ''}`);
+  } else {
+    push('chrony 采集', `<span class="crit">${esc(c.err || '失败')}</span>`);
+  }
+  push('ntpsd', `v${esc(d.version || '—')} · 运行 ${fmt.dur(d.uptime_s)}`);
+  if (d.config && d.config.demo) push('数据', '<span class="warn">DEMO 模拟</span>');
+
+  box.innerHTML = items.join('');
+}
+
 async function renderOverview() {
   const d = await api('/api/v1/overview');
+
+  // 用服务端时间校准时钟条：优先毫秒字段，秒级字段会导致 ±1s 误差
+  const serverMs = d.now_ms || (typeof d.now === 'number' ? d.now * 1000 : 0);
+  if (serverMs > 0) {
+    clock.offsetMs = serverMs - Date.now();
+    clock.synced = true;
+    tickClock();
+  }
+  renderSysinfo(d);
   const tr = d.collect.tracking || {};
   const counts = d.counts || {};
 
@@ -726,6 +858,8 @@ function switchTab(name) {
   state.tab = name;
   $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
+  if (name === 'overview') startClock();
+  else stopClock();
   refresh();
 }
 

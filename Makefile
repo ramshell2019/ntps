@@ -1,5 +1,5 @@
 BIN     := ntpsd
-VERSION := 1.3.3
+VERSION := 1.3.4
 LDFLAGS := -s -w -X ntps/internal/httpapi.Version=$(VERSION)
 
 .PHONY: all test vet linux windows demo clean install

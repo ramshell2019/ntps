@@ -12,6 +12,7 @@ import (
 	"ntps/internal/collector"
 	"ntps/internal/config"
 	"ntps/internal/store"
+	"ntps/internal/sysinfo"
 	"ntps/web"
 )
 
@@ -167,24 +168,32 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 type overviewResp struct {
 	Version      string             `json:"version"`
 	Now          int64              `json:"now"`
+	NowMs        int64              `json:"now_ms"`
 	Collect      collector.Snapshot `json:"collect"`
 	Counts       map[string]int     `json:"counts"`
 	Thresholds   config.Thresholds  `json:"thresholds"`
 	Config       map[string]any     `json:"config"`
 	Events       []store.Event      `json:"events"`
 	UptimeSecond int64              `json:"uptime_s"`
+	System       sysinfo.Info       `json:"system"`
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	snap := s.col.Snapshot()
+	sys := sysinfo.Get()
+	if s.cfg.Demo {
+		sys = sysinfo.Demo(sys)
+	}
 	writeJSON(w, overviewResp{
 		Version:      Version,
 		Now:          time.Now().Unix(),
+		NowMs:        time.Now().UnixMilli(),
 		Collect:      snap,
 		Counts:       s.st.Counts(),
 		Thresholds:   s.cfg.Thresholds,
 		Events:       s.st.Events(8, ""),
 		UptimeSecond: int64(time.Since(s.start).Seconds()),
+		System:       sys,
 		Config: map[string]any{
 			"collect_interval_s": s.cfg.Chrony.CollectIntervalS,
 			"online_window_s":    s.cfg.Clients.OnlineWindowS,

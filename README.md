@@ -18,7 +18,8 @@ Prometheus 指标 + 客户端台账 + 事件审计 + 一个不依赖外网的监
 | 客户端"钟准不准"无从得知 | NTP 服务端只能看到"来请求过"，看不到"对没对上" | 旁路抓包直接估出偏差（误差≈单程时延）；需要精确值时用可选客户端 agent |
 | 每台客户端的同步历史没有留存 | 台账只记"最近一次"，chrony 也没有客户端日志文件 | 每台客户端按天写本地 JSONL（**自动分片**），保留 30 天，点开客户端即可看"同步历史" |
 
-另外补齐了：状态跳变事件（失步、源切换、客户端上下线）、Basic Auth 管理后台、告警规则、Grafana 面板。
+另外补齐了：状态跳变事件（失步、源切换、客户端上下线）、Basic Auth 管理后台、告警规则、Grafana 面板，
+以及概览页的**毫秒级实时时钟**（服务端时间、时区、UTC）和**服务端运行状态栏**（主机/系统/内核/负载/内存/chronyd 状态）。
 
 ## 2. 组成
 
@@ -112,7 +113,47 @@ curl -s http://127.0.0.1:8080/healthz   # 期望 "version":"1.3.3"
 时间戳是垃圾值，现在会被判定为"时间戳无效"，页面显示"—　时间戳无效"，
 新增指标 `ntps_sniff_invalid_ts_total`。详见 `docs/03-运维手册.md` §6.2。
 
+**从 1.3.3 升到 1.3.4**（同样只换二进制，配置 / unit / 历史数据都不动）：
+
+```bash
+sudo cp /usr/local/bin/ntpsd /usr/local/bin/ntpsd.bak.$(date +%F)
+sudo install -m 0755 ./dist/ntpsd-linux-amd64 /usr/local/bin/ntpsd
+sudo systemctl restart ntpsd
+curl -s http://127.0.0.1:8080/healthz   # 期望 "version":"1.3.4"
+```
+
+1.3.4 是纯界面增强，**接口只增不改**：概览页顶栏换成"毫秒级实时时钟 + 系统运行状态"两栏。
+新增字段 `now_ms`（毫秒时间戳，供前端校时）、`system`（主机名 / 系统版本 / 内核 / 运行时长 /
+负载 / 内存 / chronyd 版本与服务状态），旧字段一个都没动，Prometheus 指标集不变。
+`system` 全部来自只读的 `/etc/os-release`、`/proc/*` 与 `chronyc -v`、`systemctl is-active`，
+无需 root、不写任何文件；读不到的项前端自动隐藏。
+
 > 只换二进制是不够的：旧 unit 若写成 `CapabilityBoundingSet=`（空），即使 root 也无法开 AF_PACKET 抓包（已实测）。
+
+### 4.1.2 从 GitHub 更新（团队协作 / 同事本地部署）
+
+仓库里**不提交二进制**（`dist/` 在 `.gitignore` 里），所以有两条路：
+
+```bash
+# A. 有 Go 环境（>= 1.21）：拉源码自己编
+git clone https://github.com/<你的账号>/NTPS.git /opt/ntps
+cd /opt/ntps && git pull          # 以后更新
+make linux                        # 产出 dist/ntpsd-linux-amd64，版本号取自 Makefile
+sudo install -m 0755 dist/ntpsd-linux-amd64 /usr/local/bin/ntpsd
+sudo systemctl restart ntpsd && curl -s http://127.0.0.1:8080/healthz
+
+# B. 没有 Go 环境（推荐给运维同事）：从 Releases 下 zip，里面已带双平台二进制
+#    GitHub → Releases → 下载 NTPS-<版本>.zip → 解压
+unzip NTPS-1.3.4.zip -d /opt/ntps-1.3.4
+cd /opt/ntps-1.3.4
+sudo cp /usr/local/bin/ntpsd /usr/local/bin/ntpsd.bak.$(date +%F)
+sudo install -m 0755 ./dist/ntpsd-linux-amd64 /usr/local/bin/ntpsd
+sudo systemctl restart ntpsd && curl -s http://127.0.0.1:8080/healthz
+```
+
+升级只换 `/usr/local/bin/ntpsd` 一个文件，配置 `/etc/ntpsd/config.json`、
+数据目录 `/var/lib/ntpsd`（含 `history/`）、systemd unit 全部沿用，不需要重装。
+**回滚**：`sudo install -m 0755 /usr/local/bin/ntpsd.bak.<日期> /usr/local/bin/ntpsd && sudo systemctl restart ntpsd`。
 
 ### 4.2 按基线调整 chrony
 
@@ -248,9 +289,9 @@ curl -s -u admin:密码 'http://127.0.0.1:8080/api/v1/history'      # 文件数/
 
 所有截图来自内置模拟数据（`demo: true`，500 台虚拟设备），不含任何真实环境信息。
 
-**概览：同步状态、偏差、频率、客户端在线 + 24 小时趋势**
+**概览：毫秒级实时时钟（服务端时间 / 时区 / UTC）+ 服务端运行状态 + 同步状态、偏差、频率、客户端在线**
 
-![概览](docs/screenshots/01-overview.png)
+![概览](docs/screenshots/08-overview-clock.png)
 
 **上游时间源：chrony tracking 全字段 + 各源的 reach / offset / 不确定度**
 

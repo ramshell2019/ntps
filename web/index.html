@@ -34,6 +34,31 @@
 <main>
   <!-- 概览 -->
   <section id="tab-overview" class="tab active">
+    <div class="clockbar">
+      <div class="clock-left">
+        <div class="clock-face" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <circle class="cf-rim" cx="50" cy="50" r="46"/>
+            <g class="cf-ticks" id="cfTicks"></g>
+            <line class="cf-hour" id="cfHour" x1="50" y1="50" x2="50" y2="27"/>
+            <line class="cf-min" id="cfMin" x1="50" y1="50" x2="50" y2="17"/>
+            <line class="cf-sec" id="cfSec" x1="50" y1="56" x2="50" y2="13"/>
+            <circle class="cf-dot" cx="50" cy="50" r="3"/>
+          </svg>
+        </div>
+        <div class="clock-main">
+          <div class="clock-time"><span id="clockHMS">--:--:--</span><span class="ms" id="clockMs">.000</span></div>
+          <div class="clock-sub" id="clockDate">—</div>
+          <div class="clock-lines">
+            <div><span class="k">时区</span><span class="v" id="clockZone">—</span></div>
+            <div><span class="k">UTC</span><span class="v" id="clockUTC">—</span></div>
+            <div><span class="k">基准</span><span class="v" id="clockBase">—</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="sysinfo" id="sysinfo"></div>
+    </div>
+
     <div class="kpis" id="kpis"></div>
 
     <div class="grid-2">
